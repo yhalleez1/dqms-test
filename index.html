@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DQMS Queue Registration - Test API</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen py-12 px-4">
+    <div class="container mx-auto max-w-2xl">
+        <!-- Header -->
+        <div class="text-center mb-10">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">🎫 DQMS Queue Registration</h1>
+            <p class="text-gray-600">Test the register queue API endpoint</p>
+            <div class="mt-2 text-sm text-gray-500">
+                API: <span class="font-mono text-blue-600">https://dqms-server.onrender.com/api/register</span>
+            </div>
+        </div>
+
+        <!-- Registration Form Card -->
+        <div class="bg-white rounded-2xl shadow-xl overflow-hidden mb-8">
+            <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-4">
+                <h2 class="text-xl font-semibold text-white">📝 Register New Ticket</h2>
+            </div>
+            
+            <form id="registrationForm" class="p-6 space-y-6">
+                <div>
+                    <label for="dqmsNumber" class="block text-sm font-medium text-gray-700 mb-2">
+                        DQMS Number <span class="text-red-500">*</span>
+                    </label>
+                    <input 
+                        type="text" 
+                        id="dqmsNumber" 
+                        name="dqmsNumber"
+                        required
+                        placeholder="Enter DQMS number (e.g., DQMS12345)"
+                        class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors text-lg"
+                    >
+                </div>
+
+                <div>
+                    <label for="officeId" class="block text-sm font-medium text-gray-700 mb-2">
+                        Office ID <span class="text-red-500">*</span>
+                    </label>
+                    <input 
+                        type="number" 
+                        id="officeId" 
+                        name="officeId"
+                        required
+                        placeholder="Enter office ID (e.g., 1, 2, 3)"
+                        class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors text-lg"
+                    >
+                </div>
+
+                <button 
+                    type="submit" 
+                    id="submitBtn"
+                    class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold py-3 px-6 rounded-lg hover:from-blue-700 hover:to-indigo-700 transition-all transform hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                >
+                    <span id="btnText">Register Queue Ticket</span>
+                    <span id="btnSpinner" class="hidden inline-block ml-2">
+                        <svg class="animate-spin h-5 w-5 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                    </span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Response Display Area -->
+        <div id="responseContainer" class="hidden transition-all duration-300">
+            <div class="bg-white rounded-2xl shadow-xl overflow-hidden">
+                <div class="bg-gradient-to-r from-green-600 to-teal-600 px-6 py-4">
+                    <h2 class="text-xl font-semibold text-white">✅ Registration Response</h2>
+                </div>
+                <div id="responseContent" class="p-6">
+                    <!-- Dynamic content will be inserted here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Display Area -->
+        <div id="errorContainer" class="hidden transition-all duration-300 mt-6">
+            <div class="bg-red-50 border-l-4 border-red-500 rounded-lg shadow-md overflow-hidden">
+                <div class="px-6 py-4">
+                    <div class="flex items-start">
+                        <div class="flex-shrink-0">
+                            <svg class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                            </svg>
+                        </div>
+                        <div class="ml-3 flex-1">
+                            <h3 class="text-lg font-medium text-red-800">❌ Registration Failed</h3>
+                            <div id="errorMessage" class="mt-2 text-sm text-red-700"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Request Counter -->
+        <div class="fixed bottom-4 right-4 bg-gray-900 text-white px-4 py-2 rounded-full shadow-lg text-sm font-mono">
+            Requests: <span id="requestCounter" class="font-bold text-green-400">0</span>
+        </div>
+    </div>
+
+    <script>
+        // API Configuration
+        const API_BASE_URL = 'https://dqms-server.onrender.com';
+        const REGISTER_ENDPOINT = `${API_BASE_URL}/api/register`;
+        
+        // Request counter
+        let requestCount = 0;
+        
+        // DOM Elements
+        const form = document.getElementById('registrationForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+        const btnSpinner = document.getElementById('btnSpinner');
+        const responseContainer = document.getElementById('responseContainer');
+        const responseContent = document.getElementById('responseContent');
+        const errorContainer = document.getElementById('errorContainer');
+        const errorMessage = document.getElementById('errorMessage');
+        const requestCounterSpan = document.getElementById('requestCounter');
+        
+        // Update request counter
+        function updateRequestCounter() {
+            requestCounterSpan.textContent = requestCount;
+            requestCounterSpan.classList.add('scale-125');
+            setTimeout(() => {
+                requestCounterSpan.classList.remove('scale-125');
+            }, 200);
+        }
+        
+        // Increment request counter
+        function incrementRequestCounter() {
+            requestCount++;
+            updateRequestCounter();
+        }
+        
+        // Show loading state
+        function setLoading(isLoading) {
+            if (isLoading) {
+                btnText.textContent = 'Registering...';
+                btnSpinner.classList.remove('hidden');
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                btnText.textContent = 'Register Queue Ticket';
+                btnSpinner.classList.add('hidden');
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+        
+        // Show error
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorContainer.classList.remove('hidden');
+            responseContainer.classList.add('hidden');
+            
+            // Auto-hide after 8 seconds
+            setTimeout(() => {
+                errorContainer.classList.add('hidden');
+            }, 8000);
+        }
+        
+        // Display successful response
+        function displayResponse(statusCode, data) {
+            incrementRequestCounter();
+            
+            const responseData = data.data || {};
+            
+            responseContent.innerHTML = `
+                <div class="space-y-4">
+                    <!-- Status Badge -->
+                    <div class="flex items-center justify-between p-4 bg-green-50 rounded-lg border border-green-200">
+                        <div class="flex items-center space-x-3">
+                            <div class="flex-shrink-0">
+                                <svg class="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <p class="text-green-800 font-semibold">Status: ${statusCode} - Success!</p>
+                                <p class="text-green-600 text-sm">${data.message || 'Registration successful'}</p>
+                            </div>
+                        </div>
+                        <span class="text-3xl font-bold text-green-600">✓</span>
+                    </div>
+                    
+                    <!-- Response Data -->
+                    <div class="border rounded-lg p-6 bg-gray-50">
+                        <h3 class="font-semibold text-gray-700 mb-4">📋 Registration Details</h3>
+                        <div class="space-y-3">
+                            ${responseData.ticket_number ? `
+                            <div class="flex justify-between items-center p-3 bg-white rounded border">
+                                <span class="font-medium text-gray-600">Ticket Number:</span>
+                                <span class="text-2xl font-bold text-indigo-600">${responseData.ticket_number}</span>
+                            </div>
+                            ` : ''}
+                            
+                            ${responseData.student_name ? `
+                            <div class="flex justify-between items-center p-3 bg-white rounded border">
+                                <span class="font-medium text-gray-600">Student Name:</span>
+                                <span class="text-gray-800">${responseData.student_name}</span>
+                            </div>
+                            ` : ''}
+                            
+                            ${responseData.student_id ? `
+                            <div class="flex justify-between items-center p-3 bg-white rounded border">
+                                <span class="font-medium text-gray-600">Student ID:</span>
+                                <span class="text-gray-800">${responseData.student_id}</span>
+                            </div>
+                            ` : ''}
+                            
+                            ${responseData.office_name ? `
+                            <div class="flex justify-between items-center p-3 bg-white rounded border">
+                                <span class="font-medium text-gray-600">Office:</span>
+                                <span class="text-gray-800">${responseData.office_name} (ID: ${responseData.office_id})</span>
+                            </div>
+                            ` : ''}
+                            
+                            ${responseData.expected_wait_minutes ? `
+                            <div class="flex justify-between items-center p-3 bg-white rounded border">
+                                <span class="font-medium text-gray-600">Expected Wait:</span>
+                                <span class="text-gray-800">${responseData.expected_wait_minutes} minutes</span>
+                            </div>
+                            ` : ''}
+                            
+                            ${responseData.phone_number ? `
+                            <div class="flex justify-between items-center p-3 bg-white rounded border">
+                                <span class="font-medium text-gray-600">Phone Number:</span>
+                                <span class="text-gray-800">${responseData.phone_number}</span>
+                            </div>
+                            ` : ''}
+                            
+                            <div class="flex justify-between items-center p-3 bg-white rounded border">
+                                <span class="font-medium text-gray-600">DQMS Number:</span>
+                                <span class="text-gray-800 font-mono">${responseData.dqms_number || data.dqms_number || 'N/A'}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Full JSON Response -->
+                    <details class="mt-4">
+                        <summary class="cursor-pointer text-sm text-gray-600 hover:text-gray-800 font-medium">📄 View Full JSON Response</summary>
+                        <pre class="mt-2 p-4 bg-gray-900 text-green-400 rounded-lg overflow-x-auto text-xs font-mono">${JSON.stringify(data, null, 2)}</pre>
+                    </details>
+                </div>
+            `;
+            
+            responseContainer.classList.remove('hidden');
+            errorContainer.classList.add('hidden');
+            responseContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        
+        // Handle form submission
+        async function handleSubmit(event) {
+            event.preventDefault();
+            
+            // Get form values
+            const dqmsNumber = document.getElementById('dqmsNumber').value.trim();
+            const officeId = document.getElementById('officeId').value;
+            
+            // Validate inputs
+            if (!dqmsNumber) {
+                showError('Please enter your DQMS number');
+                return;
+            }
+            
+            if (!officeId) {
+                showError('Please enter Office ID');
+                return;
+            }
+            
+            // Prepare request body
+            const requestBody = {
+                dqmsNumber: dqmsNumber,
+                officeId: parseInt(officeId)
+            };
+            
+            // Show loading state
+            setLoading(true);
+            errorContainer.classList.add('hidden');
+            responseContainer.classList.add('hidden');
+            
+            // Log request
+            console.log('📤 REQUEST:', {
+                url: REGISTER_ENDPOINT,
+                method: 'POST',
+                body: requestBody,
+                timestamp: new Date().toISOString()
+            });
+            
+            try {
+                // Make API call
+                const response = await fetch(REGISTER_ENDPOINT, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+                
+                // Parse response
+                const data = await response.json();
+                
+                // Log response
+                console.log('📥 RESPONSE:', {
+                    status: response.status,
+                    statusText: response.statusText,
+                    data: data,
+                    timestamp: new Date().toISOString()
+                });
+                
+                // Print full response to console
+                console.log('========== FULL API RESPONSE ==========');
+                console.log('Status Code:', response.status);
+                console.log('Success:', response.ok);
+                console.log('Response Body:', JSON.stringify(data, null, 2));
+                console.log('========================================');
+                
+                // Handle response
+                if (response.ok && data.success) {
+                    displayResponse(response.status, data);
+                } else {
+                    const errorMsg = data.error || data.message || 'Registration failed. Please check your inputs.';
+                    showError(errorMsg);
+                    console.error('❌ Error:', errorMsg);
+                }
+                
+            } catch (error) {
+                console.error('❌ FETCH ERROR:', error);
+                console.log('========== ERROR DETAILS ==========');
+                console.log('Error:', error.message);
+                console.log('===================================');
+                showError(`Network error: ${error.message}. Please check if the server is reachable.`);
+            } finally {
+                setLoading(false);
+            }
+        }
+        
+        // Add event listener
+        form.addEventListener('submit', handleSubmit);
+        
+        // Console log on page load
+        console.log('🚀 DQMS Registration Tester Ready');
+        console.log('📡 API Endpoint:', REGISTER_ENDPOINT);
+        console.log('💡 Tip: Check the console for detailed request/response logs');
+    </script>
+</body>
+</html>
